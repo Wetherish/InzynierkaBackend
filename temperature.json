@@ -1,32 +1,32 @@
 [
   {
-    "humidity": 25
+    "humidity": 5
   },
   {
-    "humidity": 12
+    "temperature": 22.9
   },
   {
-    "humidity": 12
+    "humidity": 5
   },
   {
-    "humidity": 12
+    "temperature": 22.9
   },
   {
-    "humidity": 12
+    "humidity": 5
   },
   {
-    "temperature": 1
+    "temperature": 22.9
   },
   {
-    "temperature": 2
+    "humidity": 5
   },
   {
-    "temperature": 3
+    "temperature": 22.9
   },
   {
-    "temperature": 4
+    "humidity": 5
   },
   {
-    "temperature": 5
+    "temperature": 22.9
   }
 ]

@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"sync"
 	"time"
 
 	"github.com/eclipse/paho.mqtt.golang"
@@ -45,7 +44,7 @@ var (
 	mqttClient mqtt.Client
 	data       []DataEntry
 	configs    Configurations
-	dataMutex  sync.Mutex
+	//dataMutex  sync.Mutex
 )
 
 func loadConfigs() error {
@@ -54,7 +53,8 @@ func loadConfigs() error {
 		return err
 	}
 	var tempcon Configurations
-	if err := json.Unmarshal(data, &tempcon); err != nil {
+	err = json.Unmarshal(data, &tempcon)
+	if err != nil {
 		return err
 	}
 	for _, config := range tempcon.Configs {
@@ -99,7 +99,8 @@ func publishMessage(config Config) error {
 }
 
 func getConfigHandler(c echo.Context) error {
-	if err := loadConfigs(); err != nil {
+	err := loadConfigs()
+	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to load configurations"})
 	}
 	return c.JSON(http.StatusOK, configs.Configs)
@@ -107,7 +108,8 @@ func getConfigHandler(c echo.Context) error {
 
 func updateConfigHandler(c echo.Context) error {
 	var newConfig Config
-	if err := c.Bind(&newConfig); err != nil {
+	err := c.Bind(&newConfig)
+	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid JSON format"})
 	}
 	processConfig(&newConfig)
@@ -138,24 +140,6 @@ func clearConfigHandler(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"message": "All configurations cleared successfully"})
 }
 
-func updateConfig(c echo.Context) error {
-	id := c.Param("id")
-
-	var config Config
-	if err := c.Bind(&config); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"message": "Invalid configuration data"})
-	}
-
-	for i, cfg := range configs.Configs {
-		if fmt.Sprintf("%d", cfg.ID) == id {
-			configs.Configs[i] = config
-			return c.JSON(http.StatusOK, config)
-		}
-	}
-
-	return c.JSON(http.StatusNotFound, map[string]string{"message": "Configuration not found"})
-}
-
 func initDataFile() {
 	if _, err := os.Stat(dataFile); os.IsNotExist(err) {
 		file, err := os.Create(dataFile)
@@ -169,8 +153,8 @@ func initDataFile() {
 }
 
 func loadDataFromFile() {
-	dataMutex.Lock()
-	defer dataMutex.Unlock()
+	//dataMutex.Lock()
+	//defer dataMutex.Unlock()
 
 	file, err := os.ReadFile(dataFile)
 	if err != nil {
@@ -181,8 +165,8 @@ func loadDataFromFile() {
 }
 
 func saveDataToFile() {
-	dataMutex.Lock()
-	defer dataMutex.Unlock()
+	//dataMutex.Lock()
+	//defer dataMutex.Unlock()
 
 	fileData, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
@@ -195,14 +179,14 @@ func saveDataToFile() {
 	}
 }
 
-func mqttMessageHandler(client mqtt.Client, msg mqtt.Message) {
+func mqttMessageHandler(_ mqtt.Client, msg mqtt.Message) {
 	var newEntry DataEntry
 
 	switch msg.Topic() {
 	case "Temperature":
-		var temp float64
-		if err := json.Unmarshal(msg.Payload(), &temp); err == nil {
-			newEntry.Temperature = temp
+		var temperature float64
+		if err := json.Unmarshal(msg.Payload(), &temperature); err == nil {
+			newEntry.Temperature = temperature
 		} else {
 			log.Printf("Failed to unmarshal temperature data: %v", err)
 			return
@@ -216,13 +200,13 @@ func mqttMessageHandler(client mqtt.Client, msg mqtt.Message) {
 			return
 		}
 	}
-	dataMutex.Lock()
+
+	//dataMutex.Lock()
 	if len(data) >= 10 {
 		data = data[1:]
 	}
 	data = append(data, newEntry)
-	dataMutex.Unlock()
-
+	//dataMutex.Unlock()
 	saveDataToFile()
 }
 
@@ -237,8 +221,8 @@ func subscribeToTopics() {
 }
 
 func getLatestDataHandler(c echo.Context) error {
-	dataMutex.Lock()
-	defer dataMutex.Unlock()
+	//dataMutex.Lock()
+	//defer dataMutex.Unlock()
 
 	if len(data) < 10 {
 		return c.JSON(http.StatusOK, data)
@@ -268,6 +252,7 @@ func scheduleMessages() {
 		now := time.Now().Format("15:04")
 		log.Println(now)
 		for _, config := range configs.Configs {
+			processConfig(&config)
 			if config.Time == now {
 				log.Printf("Publishing message to topic %s at %s", config.Topic, now)
 				if err := publishMessage(config); err != nil {
@@ -286,6 +271,7 @@ func main() {
 		log.Fatalf("Failed to load configurations: %v", err)
 	}
 	fmt.Println("Check")
+
 	mqttClient = initMQTT()
 	subscribeToTopics()
 	go scheduleMessages()
@@ -294,13 +280,12 @@ func main() {
 
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins: []string{"*"},
-		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions, http.MethodDelete, http.MethodPut},
+		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodDelete},
 	}))
 
 	e.GET("/config", getConfigHandler)
 	e.POST("/config", updateConfigHandler)
 	e.DELETE("/config", clearConfigHandler)
-	e.PUT("/config/:id", updateConfig)
 	e.GET("/latest-data", getLatestDataHandler)
 
 	e.Logger.Fatal(e.Start(":8080"))

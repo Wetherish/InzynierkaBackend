@@ -32,7 +32,8 @@ func GetSunset(latitude, longitude float64) (string, error) {
 	defer resp.Body.Close()
 
 	var data SunsetResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+	err = json.NewDecoder(resp.Body).Decode(&data)
+	if err != nil {
 		return "", fmt.Errorf("failed to parse JSON: %v", err)
 	}
 
@@ -59,7 +60,8 @@ func GetSunrise(latitude, longitude float64) (string, error) {
 	defer resp.Body.Close()
 
 	var data SunriseResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+	err = json.NewDecoder(resp.Body).Decode(&data)
+	if err != nil {
 		return "", fmt.Errorf("failed to parse JSON: %v", err)
 	}
 

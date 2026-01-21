@@ -3,12 +3,12 @@
     {
       "ID": 1,
       "Topic": "Led",
-      "Message": "1",
+      "Message": "4",
       "AdditionalCommand": true,
-      "Time": "16:03",
+      "Time": "07:42",
       "Longitude": 17.0385,
       "Latitude": 51.1079,
-      "Command": "sunSet"
+      "Command": "sunRise"
     }
   ]
 }
